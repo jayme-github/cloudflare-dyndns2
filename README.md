@@ -12,12 +12,12 @@ To set up cloudflare-dyndns2, follow the [Cloudflare Workers: Get started guide]
 * Run `wrangler whoami` to get your _Account ID_
 * Copy `wrangler.toml.tmpl` to `wrangler.toml`
 * Add your _Account ID_ to `wrangler.toml`
-* Choose a username and it to the `BASIC_USER` variable in `wrangler.toml`
+* Update the `USERS` variable in `wrangler.toml` to match your desired username(s) and the allowed hosts/FQDNs
 
 Now add the tree required secrets using `wrangler`:
 ```bash
-# A password of your choosing
-wrangler secret put BASIC_PASS
+# A password per username (from USERS variable in wrangler.toml)
+wrangler secret put SECRET_<uppercase username>
 # The Cloudflare API tokens you created
 wrangler secret put CF_ZONE_API_TOKEN
 wrangler secret put CF_DNS_API_TOKEN

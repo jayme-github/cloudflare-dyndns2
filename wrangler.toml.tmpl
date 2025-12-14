@@ -1,11 +1,9 @@
 name = "ddns"
-type = "webpack"
+main = "index.js"
 
 account_id = ""
 workers_dev = true
-route = ""
-zone_id = ""
-compatibility_date = "2022-01-12"
+compatibility_date = "2023-12-01"
 
 [vars]
-BASIC_USER = "username"
+USERS = [{"username" = "me", "hosts" = ["my.host.com", "theother.host.com"]}]

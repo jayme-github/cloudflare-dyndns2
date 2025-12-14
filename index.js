@@ -42,7 +42,7 @@ async function handleRequest(request) {
   if (request.headers.has('Authorization')) {
     // Throws exception when authorization fails.
     const { user, pass } = basicAuthentication(request)
-    verifyCredentials(user, pass)
+    var allowedHosts = verifyCredentials(user, pass)
   } else {
     // Not authenticated.
     if (jsonResponse) {
@@ -81,6 +81,7 @@ async function handleRequest(request) {
           }
         })
       }
+
       const newIPs = parseNewIPs(url, request.headers)
       console.log('New IPv4: ' + newIPs['A'])
       console.log('New IPv6: ' + newIPs['AAAA'])
@@ -94,9 +95,17 @@ async function handleRequest(request) {
       let txtMessages = []
       for (const hostname of hostnames.split(',')) {
         if (!FQDN_REGEX.test(hostname)) {
-          txtMessages.push('nofqdn')
+          txtMessages.push('notfqdn')
+          jsonMessages.push('Hostname is not a valid FQDN: ' + hostname)
           continue
         }
+        if (!allowedHosts.includes(hostname)) {
+          console.log('Hostname not allowed: ' + hostname)
+          txtMessages.push('nohost')
+          jsonMessages.push('Hostname not allowed: ' + hostname)
+          continue
+        }
+
         const zoneName = zoneFromFQDN(hostname)
         console.log('Update for host ' + hostname + ' in zone ' + zoneName)
 
@@ -363,15 +372,45 @@ function parseNewIPs(url, headers) {
   }
 }
 /**
+ * Returns the valid hostnames for a given user.
  * Throws exception on verification failure.
  * @param {string} user
  * @param {string} pass
  * @throws {UnauthorizedException}
+ * @returns {Array<string>}
  */
 function verifyCredentials(user, pass) {
-  if (BASIC_USER !== user || BASIC_PASS !== pass) {
-    throw new UnauthorizedException('Invalid username/password.')
+  // Backwards compatibility for old users
+  if (BASIC_USER === user && BASIC_PASS === pass) {
+    console.log(`User: ${user} authenticated using legacy credentials`);
+    return ['home.pandaschinken.xyz', 'homev4.pandaschinken.xyz'];
   }
+
+  console.log('Legacy credentials not used, checking against USERS variable');
+  for (const u of USERS) {
+    const username = u.username;
+    const hosts = u.hosts;
+    if (username === user) {
+      // User found, check password
+      let password = self[`SECRET_${username.toUpperCase()}`];
+      // Reject empty or undefined passwords
+      if (!password || password === "") {
+        console.log(`User: ${username} has no or empty password configured`);
+        throw new UnauthorizedException('Invalid username/password.')
+      } else if (password !== pass) {
+        console.log(`User: ${username} failed authentication`);
+        throw new UnauthorizedException('Invalid username/password.')
+      }
+      if (password === pass) {
+        // User and password are valid, return valid hostnames configured for this user
+        console.log(`User: ${username} authenticated for: ${hosts}`);
+        return hosts;
+      }
+      throw new UnauthorizedException('Unknown authentication error.')
+    }
+  }
+  console.log(`User: ${user} failed authentication, no matching user found`);
+  throw new UnauthorizedException('Invalid username/password.')
 }
 /**
  * Parse HTTP Basic Authorization value.
@@ -432,8 +471,12 @@ function InternalServerErrorException(reason) {
 addEventListener('fetch', event => {
   event.respondWith(
     handleRequest(event.request).catch(err => {
-      console.log('handleRequest failed:', err)
-      const json = JSON.stringify(err.reason || { success: false, errors: ['Unknown Error'], messages: [] })
+      console.log('handleRequest failed:', err.reason)
+      if (err.reason) {
+        var json = JSON.stringify({ success: false, errors: [err.reason], messages: [] })
+      } else {
+        var json = JSON.stringify({ success: false, errors: ['Unknown Error'], messages: [] })
+      }
 
       return new Response(json, {
         status: err.status || 500,
