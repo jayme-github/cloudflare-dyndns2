@@ -133,31 +133,38 @@ async function handleRequest(request) {
           continue
         }
 
-
         let good = false
         let nochg = false
         let dnserr = false
         for (const record of records) {
-          for (const type of ['A', 'AAAA']) {
-            console.log(record.type + ' record "' + record.name + '" ID: ' + record.id)
-            const newIP = newIPs[type]
-            if (record.type === type && newIP !== null) {
-              if (record.content == newIP) {
-                nochg = true
-                jsonMessages.push(record.type + ' record ' + record.name + ' is up to date since ' + record.modified_on)
-              } else {
-                var { success, error } = await patchRecord(record, zoneID, newIP)
-                if (success) {
-                  good = true
-                  jsonMessages.push(record.type + ' record ' + record.name + ' updated with: ' + newIP)
-                } else {
-                  dnserr = true
-                  console.log('Error updating ' + record.type + ' ' + record.name + ': ' + error)
-                  jsonErrors.push('Error updating ' + record.type + ' ' + record.name + ': ' + error)
-                }
-
-              }
+          // Check if the record is of type A or AAAA
+          if (record.type !== 'A' && record.type !== 'AAAA') {
+            console.log('Skipping record ' + record.name + ' of type ' + record.type)
+            continue
+          }
+          console.log(record.type + ' record "' + record.name + '" ID: ' + record.id)
+          const newIP = newIPs[record.type]
+          if (newIP === null) {
+            // No new IP for this record type, skip it
+            console.log('No new IP for ' + record.type + ' record ' + record.name)
+            continue
+          }
+          if (record.content == newIP) {
+            nochg = true
+            console.log(record.type + ' record ' + record.name + ' is up to date since ' + record.modified_on)
+            jsonMessages.push(record.type + ' record ' + record.name + ' is up to date since ' + record.modified_on)
+          } else {
+            var { success, error } = await patchRecord(record, zoneID, newIP)
+            if (success) {
+              good = true
+              console.log(record.type + ' record ' + record.name + ' updated with: ' + newIP)
+              jsonMessages.push(record.type + ' record ' + record.name + ' updated with: ' + newIP)
+            } else {
+              dnserr = true
+              console.log('Error updating ' + record.type + ' ' + record.name + ': ' + error)
+              jsonErrors.push('Error updating ' + record.type + ' ' + record.name + ': ' + error)
             }
+
           }
         }
         // https://help.dyn.com/return-codes/
